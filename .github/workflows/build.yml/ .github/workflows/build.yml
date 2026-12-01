@@ -1,0 +1,49 @@
+
+name: Build Sitecase Studio IPA
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '*.zip'
+      - '.github/workflows/build.yml'
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Extract source
+        run: |
+          ZIP_FILE=$(find . -maxdepth 1 -iname '*.zip' | head -n 1)
+          test -n "$ZIP_FILE"
+          mkdir source
+          unzip -q "$ZIP_FILE" -d source
+
+      - name: Build iOS app
+        run: |
+          xcodebuild \
+            -project source/SitecaseStudio.xcodeproj \
+            -scheme SitecaseStudio \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+
+      - name: Package unsigned IPA
+        run: |
+          APP=$(find build/Build/Products -name 'SitecaseStudio.app' -type d | head -n 1)
+          test -n "$APP"
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qr SitecaseStudio-unsigned.ipa Payload
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: SitecaseStudio-unsigned-IPA
+          path: SitecaseStudio-unsigned.ipa
